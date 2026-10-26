@@ -59,6 +59,7 @@ export async function POST(
             carousel: 'CAROUSEL (8-10 slides with imagePrompt per slide)',
             lecture: 'LECTURE VIDEO (20-30 minutes, multi-scene educational content)',
             quote_video: 'QUOTE VIDEO (verbatim quote + attribution on-screen text, captions only)',
+            sourced_quote: 'SOURCED QUOTE (the point source passage + attribution on-screen, captions only)',
         };
 
         const isCarousel = pieceType === 'carousel';

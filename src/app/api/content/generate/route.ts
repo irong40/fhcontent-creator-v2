@@ -15,6 +15,7 @@ const PIECE_ORDER: Record<PieceType, number> = {
     carousel: 6,
     lecture: 1,
     quote_video: 1,
+    sourced_quote: 1,
 };
 
 /** Normalized piece shape shared by the standard (6-piece) and quote_video (1-piece) responses. */

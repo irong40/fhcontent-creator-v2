@@ -3,7 +3,8 @@ import { createAdminClient } from '@/lib/supabase/server';
 import { generateQueuedContent, localContentResponseSchema } from '@/lib/content-inference';
 import { LocalInferencePendingError } from '@/lib/local-inference-queue';
 import { z } from 'zod';
-import { contentResponseSchema, quoteContentResponseSchema } from '@/lib/schemas';
+import { contentResponseSchema, quoteContentResponseSchema, sourcedQuoteContentResponseSchema } from '@/lib/schemas';
+import { buildSourcedQuotePieces, sourcedQuoteScriptFaults } from '@/lib/sourced-quote';
 import { buildContentPrompt } from '@/lib/prompts';
 import { sourcedQuoteFaults, UNSOURCED_QUOTE_ERROR, rejectedSpans, closestSourceSentence, unquoteUnsourced } from '@/lib/quote-check';
 import { UNSUPPORTED_CLAIM_ERROR, callJudge, hasSourcePassages, judgeClaims, unsupportedSpecifics } from '@/lib/claim-check';
@@ -48,6 +49,7 @@ const PIECE_ORDER: Record<PieceType, number> = {
     carousel: 6,
     lecture: 7,
     quote_video: 1,
+    sourced_quote: 1,
 };
 
 export async function GET(request: Request) {
@@ -153,9 +155,11 @@ ${copyThese.map(s => `"${s}"`).join('\n')}` : ''}`
                     : basePrompt;
                 // quote_video personas return 1 piece; standard personas return 6.
                 const isQuote = persona.content_format === 'quote_video';
+                // sourced_quote personas return one piece per point; the script is built in code.
+                const isSourcedQuote = persona.content_format === 'sourced_quote';
                 const responseSchema = isQuote
                     ? quoteContentResponseSchema
-                    : contentResponseSchema;
+                    : isSourcedQuote ? sourcedQuoteContentResponseSchema : contentResponseSchema;
 
                 let parsed: unknown;
                 let inputTokens: number;
@@ -198,6 +202,30 @@ OUTPUT VIA TOOL: The on-screen script is assembled separately — you do NOT wri
                             captionLong: data.captionLong,
                             captionShort: data.captionShort,
                         }],
+                    };
+                } else if (isSourcedQuote) {
+                    // The scripts are the points' source passages plus the attribution, built
+                    // here. The model writes only each piece's captions.
+                    const built = buildSourcedQuotePieces(topic.historical_points as HistoricalPoint[]);
+                    const response = await generateQueuedContent({
+                        requestKey: `content:${topic.id}:sourced:${topic.retry_count ?? 0}`,
+                        system, user, maxTokens: 4096,
+                    });
+                    provider = response.provider;
+                    inputTokens = response.inputTokens;
+                    outputTokens = response.outputTokens;
+                    const data = JSON.parse(response.text.replace(/```json\n?|\n?```/g, '').trim()) as {
+                        pieces?: Array<{ point?: number; captionLong?: string; captionShort?: string }>;
+                    };
+                    const byPoint = new Map((data.pieces ?? []).map(p => [p.point, p]));
+                    parsed = {
+                        pieces: built.map(b => ({
+                            pieceType: 'sourced_quote',
+                            point: b.point,
+                            script: b.script,
+                            captionLong: byPoint.get(b.point)?.captionLong ?? '',
+                            captionShort: byPoint.get(b.point)?.captionShort ?? '',
+                        })),
                     };
                 } else {
                     // Standard 6-piece path: unchanged text-mode generation.
@@ -250,6 +278,18 @@ OUTPUT VIA TOOL: The on-screen script is assembled separately — you do NOT wri
                         }
                     }
 
+                    // sourced_quote: the assembled scripts must be exact source passages with the
+                    // attribution, and every piece needs captions, before any row is inserted.
+                    if (isSourcedQuote) {
+                        const sqPoints = topic.historical_points as HistoricalPoint[];
+                        const sqFaults = (contentResult.data.pieces as Array<Record<string, unknown>>).flatMap(p => {
+                            const f = sourcedQuoteScriptFaults(sqPoints, String(p.script ?? ''));
+                            if (!String(p.captionLong ?? '').trim() || !String(p.captionShort ?? '').trim()) f.push('missing caption');
+                            return f.map(x => `point ${String(p.point)} ${x}`);
+                        });
+                        if (sqFaults.length > 0) throw new Error(`sourced_quote script check failed: ${sqFaults.slice(0, 3).join('; ')}`);
+                    }
+
                     const quoteFaults = sourcedQuoteFaults(topic.historical_points as HistoricalPoint[], contentResult.data.pieces as Array<Record<string, unknown>>);
                     if (quoteFaults.length > 0) {
                         throw new Error(`${UNSOURCED_QUOTE_ERROR}: ${quoteFaults.slice(0, 2).join('; ')}`);
@@ -284,12 +324,12 @@ OUTPUT VIA TOOL: The on-screen script is assembled separately — you do NOT wri
                     carouselSlides?: unknown;
                     musicTrack?: string;
                 }>;
-                const rows = pieces.map(piece => {
+                const rows = pieces.map((piece, i) => {
                     const pieceType = piece.pieceType as PieceType;
                     return {
                         topic_id: topic.id,
                         piece_type: pieceType,
-                        piece_order: PIECE_ORDER[pieceType] ?? 99,
+                        piece_order: pieceType === 'sourced_quote' ? i + 1 : PIECE_ORDER[pieceType] ?? 99,
                         script: piece.script || null,
                         caption_long: piece.captionLong || null,
                         caption_short: piece.captionShort || null,
