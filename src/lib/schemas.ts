@@ -94,6 +94,19 @@ export const quoteContentResponseSchema = z.object({
     pieces: z.array(generatedQuotePieceSchema).length(1),
 });
 
+const generatedSourcedQuotePieceSchema = z.object({
+    pieceType: z.literal('sourced_quote'),
+    point: z.number(),
+    script: z.string().min(1),
+    captionLong: z.string(),
+    captionShort: z.string(),
+});
+
+/** sourced_quote: one piece per point; the script is assembled in code, the model writes captions. */
+export const sourcedQuoteContentResponseSchema = z.object({
+    pieces: z.array(generatedSourcedQuotePieceSchema).min(1),
+});
+
 export const regeneratePieceResponseSchema = generatedPieceSchema;
 export type RegeneratePieceResponse = z.infer<typeof regeneratePieceResponseSchema>;
 

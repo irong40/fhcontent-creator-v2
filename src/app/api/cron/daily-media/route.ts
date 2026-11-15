@@ -15,6 +15,7 @@ import { generatePhotoCascade } from '@/lib/photo-provider';
 import { buildArchivalQueries, findArchivalImages, ARCHIVAL_AUDIT_RULES } from '@/lib/archival';
 import { renderHuvaSlide } from '@/lib/huva-template';
 import { renderQuoteCard } from '@/lib/quote-template';
+import { DVB_ATTRIBUTION } from '@/lib/sourced-quote';
 import type { ContentPiece, TopicWithBrand, PieceType, CarouselSlide } from '@/types/database';
 
 // resvg-js is a native addon and satori/font I/O reads from disk — must run on
@@ -184,6 +185,44 @@ export async function GET(request: Request) {
                             await notifyError({
                                 source: 'daily-media',
                                 message: `quote card render failed for "${topic.title}": ${msg}`,
+                                topicId: topic.id,
+                                personaName: persona.name,
+                            });
+                        }
+                    }
+                    results.push(topicResult);
+                    continue;
+                }
+
+                // ── Stage 0b: sourced_quote personas — one card per piece, then stop ──
+                // Same card path as quote_video, one card per point. The script is the source
+                // passage plus the attribution, so the card shows exactly that. No Blotato,
+                // thumbnail or music spend.
+                if (persona.content_format === 'sourced_quote') {
+                    for (const piece of (allPieces as ContentPiece[]).filter(p => p.piece_type === 'sourced_quote' && !p.carousel_url)) {
+                        try {
+                            const body = (piece.script ?? '').split(/\n+/).map(l => l.trim()).filter(Boolean);
+                            const passage = (body.length > 1 ? body.slice(0, -1) : body).join(' ').replace(/^[“"]|[”"]$/g, '');
+                            if (!passage) throw new Error('piece has no script');
+                            const png = await renderQuoteCard({
+                                quote: passage,
+                                attribution: DVB_ATTRIBUTION,
+                                source: DVB_ATTRIBUTION,
+                                year: '',
+                                brandMark: persona.brand,
+                            });
+                            const cardUrl = await uploadImage(`${topic.id}/quote_card_${piece.piece_order}.png`, png, 'image/png');
+                            await supabase
+                                .from('content_pieces')
+                                .update({ carousel_url: cardUrl, status: 'processing' })
+                                .eq('id', piece.id);
+                            topicResult.carouselCreated = true;
+                        } catch (e) {
+                            const msg = e instanceof Error ? e.message : 'unknown';
+                            topicResult.errors.push(`sourced_quote card ${piece.piece_order}: ${msg}`);
+                            await notifyError({
+                                source: 'daily-media',
+                                message: `sourced quote card ${piece.piece_order} failed for "${topic.title}": ${msg}`,
                                 topicId: topic.id,
                                 personaName: persona.name,
                             });

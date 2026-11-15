@@ -29,6 +29,7 @@ export function getTargetPlatforms(pieceType: PieceType): Platform[] {
         case 'carousel':
             return ['instagram'];
         case 'quote_video':
+        case 'sourced_quote':
             // Looping quote card (<5s video, 10s+ read time). Video platforms
             // only — the loop-replay view mechanic doesn't exist on text feeds.
             return ['tiktok', 'instagram', 'youtube', 'facebook'];
@@ -164,6 +165,8 @@ export const PIECE_SLOT_OFFSET_HOURS: Record<PieceType, number> = {
     // Quote personas produce ONE piece/day; +4h = 1 PM ET, clear of the
     // standard personas' 9 AM and 7 PM peaks on shared brand channels.
     quote_video: 4,
+    // One piece per sourced point; all share the quote slot (the daily cap spaces them).
+    sourced_quote: 4,
 };
 
 /**

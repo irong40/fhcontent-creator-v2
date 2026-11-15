@@ -235,7 +235,7 @@ async function publishPieceToPlatform(
         isAiGenerated: true,
         // Pieces with a baked-in music bed (quote_video loops, pre-rendered
         // quiz shorts) must not have TikTok lay a library track on top.
-        autoAddMusic: piece.piece_type !== 'quote_video' && !hasBakedAudio,
+        autoAddMusic: piece.piece_type !== 'quote_video' && piece.piece_type !== 'sourced_quote' && !hasBakedAudio,
         // Facebook only: the Page to publish the Reel to.
         pageId,
     });
