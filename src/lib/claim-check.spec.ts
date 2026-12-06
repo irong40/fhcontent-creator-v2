@@ -69,8 +69,8 @@ describe('judgeClaims', () => {
 
 describe('judge model settings', () => {
     afterEach(() => vi.unstubAllGlobals());
-    it('defaults to qwen3:32b on 127.0.0.1, not localhost', () => {
-        expect(claimJudgeConfig({})).toEqual({ model: 'qwen3:32b', endpoint: 'http://127.0.0.1:11434' });
+    it('defaults to qwen3:14b on 127.0.0.1, not localhost', () => {
+        expect(claimJudgeConfig({})).toEqual({ model: 'qwen3:14b', endpoint: 'http://127.0.0.1:11434' });
     });
     it('takes the model and endpoint from env', () => {
         expect(claimJudgeConfig({ CLAIM_JUDGE_MODEL: 'qwen3:14b', CLAIM_JUDGE_ENDPOINT: 'http://10.0.0.5:11434/' }))

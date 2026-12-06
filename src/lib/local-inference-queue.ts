@@ -10,13 +10,13 @@ const requestSchema = z.object({
     user: z.string().min(1).max(64000),
     maxTokens: z.number().int().min(1).max(8192),
     schema: z.record(z.string(), z.json()).optional(),
-    model: z.enum(['qwen3:8b', 'qwen3:32b']).default('qwen3:8b'),
+    model: z.enum(['qwen3:8b', 'qwen3:14b', 'qwen3:32b']).default('qwen3:8b'),
 }).strict();
 export type LocalInferenceRequest = {
     requestKey: string; system: string; user: string; maxTokens: number;
     schema?: Record<string, unknown>;
     /** Default qwen3:8b. The claim judge asks for qwen3:32b (the 8b model cannot judge claims). */
-    model?: 'qwen3:8b' | 'qwen3:32b';
+    model?: 'qwen3:8b' | 'qwen3:14b' | 'qwen3:32b';
     /** HR-7: topic and text version this request is for. Needs migration 20261022120000 applied first. */
     trace?: { topicId: string; topicVersion: string };
 };

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { config } from 'dotenv';
 import { z } from 'zod';
 
-const MODELS = ['qwen3:8b', 'qwen3:32b'] as const;
+const MODELS = ['qwen3:8b', 'qwen3:14b', 'qwen3:32b'] as const;
 const jobSchema = z.object({
   id: z.string().uuid(), lease_token: z.string().uuid(), lease_expires_at: z.string(),
   model: z.enum(MODELS), status: z.literal('running'), system_prompt: z.string().max(24000),

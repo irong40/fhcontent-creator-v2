@@ -103,7 +103,7 @@ export type JudgeCall = (system: string, user: string) => Promise<string>;
 /** Judge model and endpoint. 127.0.0.1, not localhost: localhost can resolve to an empty ::1 server. */
 export function claimJudgeConfig(env: Record<string, string | undefined> = process.env) {
     return {
-        model: env.CLAIM_JUDGE_MODEL?.trim() || 'qwen3:32b',
+        model: env.CLAIM_JUDGE_MODEL?.trim() || 'qwen3:14b',
         endpoint: (env.CLAIM_JUDGE_ENDPOINT?.trim() || 'http://127.0.0.1:11434').replace(/\/+$/, ''),
     };
 }
@@ -111,13 +111,14 @@ export function claimJudgeConfig(env: Record<string, string | undefined> = proce
 /**
  * The production judge call. The content-generator runs on Vercel, which cannot reach the
  * Ollama on 127.0.0.1, so the call goes through the same durable local-inference queue as the
- * drafts and the local worker answers it with qwen3:32b. Same prompt, same job: the key is the
+ * drafts and the local worker answers it with qwen3:14b (32b does not load on the 12 GB GPU inside any timeout). Same prompt, same job: the key is the
  * prompt's hash, so a cron run that finds the job unfinished throws LocalInferencePendingError
  * and the next run picks the finished verdict up.
  */
 export async function callJudge(system: string, user: string, trace?: { topicId: string; topicVersion: string }): Promise<string> {
-    const requestKey = `claim:${createHash('sha256').update(system).update(':').update(user).digest('hex')}`;
-    return (await getOrEnqueueLocalInference({ requestKey, system, user, maxTokens: 2048, schema: CLAIM_JUDGE_TOOL_SCHEMA, model: 'qwen3:32b', ...(trace ? { trace } : {}) })).text;
+    const model = 'qwen3:14b' as const;
+    const requestKey = `claim:${model}:${createHash('sha256').update(system).update(':').update(user).digest('hex')}`;
+    return (await getOrEnqueueLocalInference({ requestKey, system, user, maxTokens: 2048, schema: CLAIM_JUDGE_TOOL_SCHEMA, model, ...(trace ? { trace } : {}) })).text;
 }
 
 /**
