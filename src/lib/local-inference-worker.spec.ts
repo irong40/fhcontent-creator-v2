@@ -18,6 +18,15 @@ describe('local inference worker',()=>{
   const body=JSON.parse(request.mock.calls[0][1].body);expect(body.think).toBe(false);expect(body.model).toBe('qwen3:8b');
   expect(rpc.mock.calls[1][1]).toMatchObject({p_lease_token:job.lease_token,p_input_tokens:12,p_output_tokens:8,p_error:null});
  });
+ it('claims a qwen3:14b job, posts qwen3:14b to Ollama and finishes it',async()=>{
+  const job14={...job,model:'qwen3:14b' as const};
+  const rpc=vi.fn().mockResolvedValueOnce([job14]).mockResolvedValueOnce(true);
+  const request=vi.fn().mockImplementation(()=>response({...output,model:'qwen3:14b'}));
+  expect(await runOnce(rpc,'test-worker',request)).toBe('completed');
+  expect(request.mock.calls[0][0]).toBe('http://127.0.0.1:11434/api/chat');
+  expect(JSON.parse(request.mock.calls[0][1].body).model).toBe('qwen3:14b');
+  expect(rpc.mock.calls[1][1]).toMatchObject({p_job_id:job14.id,p_lease_token:job14.lease_token,p_error:null});
+ });
  it('idle performs no inference',async()=>{const req=vi.fn();expect(await runOnce(vi.fn().mockResolvedValue([]),'w',req)).toBe('idle');expect(req).not.toHaveBeenCalled();});
  it.each([
   [{...output,model:'other'},'OLLAMA_INCOMPLETE_OR_WRONG_MODEL'],

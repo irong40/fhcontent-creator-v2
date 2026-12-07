@@ -46,6 +46,14 @@ describe('local inference durable queue', () => {
         expect(upsert.mock.calls[0][0].request_key).toBe(upsert.mock.calls[1][0].request_key);
         expect(upsert.mock.calls[0][0].request_key).not.toBe(upsert.mock.calls[2][0].request_key);
     });
+    it('enqueues a qwen3:14b request with its model and a key apart from the same request on qwen3:32b', async () => {
+        const { upsert } = database('succeeded');
+        await expect(getOrEnqueueLocalInference({ ...request, model: 'qwen3:14b' })).resolves.toHaveProperty('text', 'Draft');
+        await getOrEnqueueLocalInference({ ...request, model: 'qwen3:32b' });
+        expect(upsert.mock.calls[0][0].model).toBe('qwen3:14b');
+        expect(upsert.mock.calls[1][0].model).toBe('qwen3:32b');
+        expect(upsert.mock.calls[0][0].request_key).not.toBe(upsert.mock.calls[1][0].request_key);
+    });
     it('stops on database error without reading or falling back', async () => {
         const { eq } = database('queued', {}, { code: '42501' });
         await expect(getOrEnqueueLocalInference(request)).rejects.toThrow('42501');

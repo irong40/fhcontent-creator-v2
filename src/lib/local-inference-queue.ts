@@ -15,7 +15,7 @@ const requestSchema = z.object({
 export type LocalInferenceRequest = {
     requestKey: string; system: string; user: string; maxTokens: number;
     schema?: Record<string, unknown>;
-    /** Default qwen3:8b. The claim judge asks for qwen3:32b (the 8b model cannot judge claims). */
+    /** Default qwen3:8b. The claim judge asks for qwen3:14b (the 8b model cannot judge claims; 32b does not load on the 12 GB GPU). */
     model?: 'qwen3:8b' | 'qwen3:14b' | 'qwen3:32b';
     /** HR-7: topic and text version this request is for. Needs migration 20261022120000 applied first. */
     trace?: { topicId: string; topicVersion: string };
