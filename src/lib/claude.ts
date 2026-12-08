@@ -18,7 +18,7 @@ class ClaudeClient {
     async testConnection(): Promise<{ ok: boolean; error?: string }> {
         try {
             await this.client.messages.create({
-                model: 'claude-sonnet-4-5-20250929',
+                model: 'claude-sonnet-4-6',
                 max_tokens: 10,
                 messages: [{ role: 'user', content: 'Hi' }],
             });
@@ -34,7 +34,7 @@ class ClaudeClient {
         options?: { model?: string; maxTokens?: number }
     ): Promise<{ text: string; inputTokens: number; outputTokens: number }> {
         const response = await this.client.messages.create({
-            model: options?.model || 'claude-sonnet-4-5-20250929',
+            model: options?.model || 'claude-sonnet-4-6',
             max_tokens: options?.maxTokens || 4096,
             system: systemPrompt,
             messages: [{ role: 'user', content: userPrompt }],
@@ -64,7 +64,7 @@ class ClaudeClient {
         options?: { model?: string; maxTokens?: number },
     ): Promise<{ data: T; inputTokens: number; outputTokens: number }> {
         const response = await this.client.messages.create({
-            model: options?.model || 'claude-sonnet-4-5-20250929',
+            model: options?.model || 'claude-sonnet-4-6',
             max_tokens: options?.maxTokens || 4096,
             system: systemPrompt,
             messages: [{ role: 'user', content: userPrompt }],
