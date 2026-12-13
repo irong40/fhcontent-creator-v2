@@ -156,6 +156,19 @@ describe('local content consumption', () => {
         expect(state.inserts).toHaveLength(1);
         expect(state.updates.at(-1)).toMatchObject({ status: 'content_ready', error_message: null });
     });
+    it('names the quote_video author once in the inserted script (credit-line wiring)', async () => {
+        vi.stubEnv('CONTENT_INFERENCE_PROVIDER', 'ollama');
+        const claim = 'The time has come for all of us who believe in brotherhood to stand together, to speak out plainly, and to work every day so that every child in this land may grow up free, equal and unafraid of any man.';
+        state.topic = { title: 'Paul Robeson: Brotherhood', personas: { name: 'Freedom Voices', content_format: 'quote_video' }, historical_points: [{ claim, source: 'Paul Robeson, Bonds of Brotherhood', year: '1954' }] };
+        state.generate.mockResolvedValue({ text: JSON.stringify({ captionLong: 'caption', captionShort: 'caption' }), inputTokens: 5, outputTokens: 20, provider: 'ollama' });
+        state.judge.mockResolvedValue('{"unsupported":[]}');
+        await GET(new Request('https://fixture/api/cron/content-generator'));
+        expect(state.inserts).toHaveLength(1);
+        const [piece] = state.inserts[0] as Array<{ piece_type: string; script: string }>;
+        expect(piece.piece_type).toBe('quote_video');
+        expect(piece.script).toContain('— Paul Robeson, Bonds of Brotherhood, 1954');
+        expect(piece.script.match(/Paul Robeson/g)).toHaveLength(1);
+    });
     it('clears an earlier fault when it recovers existing pieces', async () => {
         state.existing = 6;
         state.topic = { error_message: 'Content-generator: status update timed out' };
