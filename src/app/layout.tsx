@@ -35,20 +35,24 @@ export default async function RootLayout({
     <html lang="en" className="dark">
       <body className={`${geistSans.variable} ${geistMono.variable} min-h-screen bg-background font-sans antialiased`}>
         <div className="relative flex min-h-screen flex-col">
-          <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-            <div className="container flex h-14 max-w-screen-2xl items-center">
-              <div className="mr-4 flex">
-                <Link className="mr-6 flex items-center space-x-2" href="/">
+          <header className="lg:sticky lg:top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+            <div className="container flex min-h-14 max-w-screen-2xl flex-wrap items-center gap-3 px-4 py-2">
+              <div className="flex min-w-0">
+                <Link className="flex items-center space-x-2" href="/">
                   <span className="font-bold text-xl bg-gradient-to-r from-amber-500 to-orange-600 bg-clip-text text-transparent">
                     Content Command Center
                   </span>
                 </Link>
               </div>
-              <NavLinks />
-              <div className="ml-auto flex items-center gap-4">
-                {user && <NotificationBell />}
-                {user && <SignOutButton />}
-              </div>
+              {user && (
+                <>
+                  <NavLinks />
+                  <div className="ml-auto flex items-center gap-4">
+                    <NotificationBell />
+                    <SignOutButton />
+                  </div>
+                </>
+              )}
             </div>
           </header>
           <main className="flex-1">

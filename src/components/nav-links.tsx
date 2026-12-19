@@ -25,7 +25,7 @@ export function NavLinks() {
     }
 
     return (
-        <nav className="flex items-center gap-6 text-sm">
+        <nav aria-label="Main" className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 text-sm">
             {links.map(({ href, label }) => {
                 const active = isActive(href);
                 return (
