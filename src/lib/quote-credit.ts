@@ -42,25 +42,52 @@ export function sourceNamesAuthor(figure: string, source: string): boolean {
     if (opensWithName || byName || ownPart) return true;
     // Several authors: the source opens with the first and names every other one in its
     // byline ("Martin Luther King, Jr. and Clarence Jones, Draft of ...").
-    const names = splitNames(name);
-    if (names.length < 2) return false;
+    const byline = groupByline(name, src);
+    return byline !== null && byline.missing.length === 0;
+}
+
+const opensWith = (src: string, name: string) =>
+    new RegExp(String.raw`^${HONORIFICS}${escapeRe(name)}${SUFFIX}(?=[\s,.;:&]|$)`, 'i').test(src);
+const namesInSource = (src: string, name: string) =>
+    new RegExp(String.raw`(?:^|[\s,&])${HONORIFICS}${escapeRe(name)}${SUFFIX}(?=[\s,.;:]|$)`, 'i').test(src);
+
+/**
+ * A several-person figure whose source opens with the first person's byline: the
+ * names that byline leaves out. null when the figure is one person or the source
+ * does not open with the first name.
+ */
+function groupByline(figure: string, src: string): { missing: string[] } | null {
+    const names = splitNames(figure);
+    if (names.length < 2) return null;
     const [first, ...rest] = names;
-    const opens = new RegExp(String.raw`^${HONORIFICS}${escapeRe(first)}${SUFFIX}(?=[\s,.;:&]|$)`, 'i').test(src);
-    return opens && rest.every((other) =>
-        new RegExp(String.raw`(?:^|[\s,&])${HONORIFICS}${escapeRe(other)}${SUFFIX}(?=[\s,.;:]|$)`, 'i').test(src));
+    if (!opensWith(src, first)) return null;
+    return { missing: rest.filter((other) => !namesInSource(src, other)) };
+}
+
+/**
+ * The names to print before the source: none when the source already names every
+ * author, only the missing ones when its byline names some of a group ("Ella Baker,
+ * Marvel Cooke" with "Ella Baker, Notes" gives "Marvel Cooke"), else the figure.
+ */
+function creditNames(figure: string, source: string): string {
+    const name = figure.trim();
+    const src = source.trim();
+    if (!name || sourceNamesAuthor(name, src)) return '';
+    const byline = groupByline(name, src);
+    return byline ? byline.missing.join(', ') : name;
 }
 
 export function buildQuoteCredit(figure: string, source: string, year: string): string {
-    const name = figure.trim();
     const src = source.trim();
     const year_ = year.trim();
-    if (!name) return [src, year_].filter(Boolean).join(', ');
-    const head = sourceNamesAuthor(name, src) ? src : `${name}, ${src}`;
+    const names = creditNames(figure, src);
+    const head = names ? `${names}, ${src}` : src;
     return [head, year_].filter(Boolean).join(', ');
 }
 
-/** Quote-card text: the figure on the attribution line, unless the source already names the author. */
+/** Quote-card text: the names the source lacks on the attribution line, else the source alone. */
 export function buildQuoteCardText(figure: string, source: string): { attribution: string; source?: string } {
-    const name = figure.trim();
-    return !name || sourceNamesAuthor(name, source) ? { attribution: source.trim() } : { attribution: name, source: source.trim() };
+    const src = source.trim();
+    const names = creditNames(figure, src);
+    return names ? { attribution: names, source: src } : { attribution: src };
 }

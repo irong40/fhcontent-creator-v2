@@ -70,9 +70,16 @@ describe('buildQuoteCredit', () => {
             .toBe('Ella Baker and Marvel Cooke, "The Slave Market," The Crisis (November 1935), Civil Rights Movement Archive, 1935');
     });
 
-    it('adds a several-person figure when the source names only one of them', () => {
-        expect(buildQuoteCredit('Ella Baker, Marvel Cooke', 'Ella Baker, Notes, 1935', '1935'))
-            .toBe('Ella Baker, Marvel Cooke, Ella Baker, Notes, 1935, 1935');
+    // Codex r2 F1: a byline that names part of the group gets only the missing names, so no name prints twice.
+    it('adds only the missing names when the source byline names part of a group', () => {
+        const partial = buildQuoteCredit('Ella Baker, Marvel Cooke', 'Ella Baker, Notes, 1935', '1935');
+        expect(partial).toBe('Marvel Cooke, Ella Baker, Notes, 1935, 1935');
+        expect(partial.match(/Ella Baker/g)).toHaveLength(1);
+        expect(buildQuoteCredit('A. One, B. Two & C. Three', 'A. One and C. Three, Letter', '1950'))
+            .toBe('B. Two, A. One and C. Three, Letter, 1950');
+    });
+
+    it('adds a several-person figure when the source does not open with one of them', () => {
         expect(buildQuoteCredit('Ella Baker, Marvel Cooke', 'Notes on Marvel Cooke and Ella Baker, 1935', '1935'))
             .toBe('Ella Baker, Marvel Cooke, Notes on Marvel Cooke and Ella Baker, 1935, 1935');
     });
@@ -88,5 +95,7 @@ describe('buildQuoteCardText', () => {
         expect(buildQuoteCardText('Josephine Baker', 'Address to the March on Washington'))
             .toEqual({ attribution: 'Josephine Baker', source: 'Address to the March on Washington' });
         expect(buildQuoteCardText('', 'Some Source')).toEqual({ attribution: 'Some Source' });
+        expect(buildQuoteCardText('Ella Baker, Marvel Cooke', 'Ella Baker, Notes'))
+            .toEqual({ attribution: 'Marvel Cooke', source: 'Ella Baker, Notes' });
     });
 });
