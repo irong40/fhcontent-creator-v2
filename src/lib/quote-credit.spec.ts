@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildQuoteCredit } from './quote-credit';
+import { buildQuoteCredit, buildQuoteCardText } from './quote-credit';
 
 describe('buildQuoteCredit', () => {
     it('names the author once when the source opens with the author', () => {
@@ -56,5 +56,37 @@ describe('buildQuoteCredit', () => {
     it('does not mistake a longer word for the figure', () => {
         expect(buildQuoteCredit('Ella Baker', 'Ella Bakeress Notes, 1960', '1960'))
             .toBe('Ella Baker, Ella Bakeress Notes, 1960, 1960');
+    });
+
+    // Live two-author topics (fh-content, 2026-12-21): d64cc5e9, 63456868 (failed), ce19f050 (published).
+    it('names each author once when the figure lists several people', () => {
+        const mlk = buildQuoteCredit('Martin Luther King, Clarence Jones', 'Martin Luther King, Jr. and Clarence Jones, Draft of Second Emancipation Proclamation, An Appeal to President John F. Kennedy, submitted May 17, 1962 (Civil Rights Movement Archive)', '1962');
+        expect(mlk).toBe('Martin Luther King, Jr. and Clarence Jones, Draft of Second Emancipation Proclamation, An Appeal to President John F. Kennedy, submitted May 17, 1962 (Civil Rights Movement Archive), 1962');
+        expect(mlk.match(/Clarence Jones/g)).toHaveLength(1);
+        const lu = buildQuoteCredit('Martin Luther King & Chief Albert John Luthuli', 'Martin Luther King and Chief Albert John Luthuli, An Appeal for Action Against Apartheid, American Committee on Africa, July 1962', '1962');
+        expect(lu.match(/Luthuli/g)).toHaveLength(1);
+        expect(lu.startsWith('Martin Luther King and Chief')).toBe(true);
+        expect(buildQuoteCredit('Ella Baker and Marvel Cooke', 'Ella Baker and Marvel Cooke, "The Slave Market," The Crisis (November 1935), Civil Rights Movement Archive', '1935'))
+            .toBe('Ella Baker and Marvel Cooke, "The Slave Market," The Crisis (November 1935), Civil Rights Movement Archive, 1935');
+    });
+
+    it('adds a several-person figure when the source names only one of them', () => {
+        expect(buildQuoteCredit('Ella Baker, Marvel Cooke', 'Ella Baker, Notes, 1935', '1935'))
+            .toBe('Ella Baker, Marvel Cooke, Ella Baker, Notes, 1935, 1935');
+        expect(buildQuoteCredit('Ella Baker, Marvel Cooke', 'Notes on Marvel Cooke and Ella Baker, 1935', '1935'))
+            .toBe('Ella Baker, Marvel Cooke, Notes on Marvel Cooke and Ella Baker, 1935, 1935');
+    });
+});
+
+describe('buildQuoteCardText', () => {
+    it('prints the author once on the card', () => {
+        expect(buildQuoteCardText('Martin Luther King, Clarence Jones', 'Martin Luther King, Jr. and Clarence Jones, Draft of Second Emancipation Proclamation'))
+            .toEqual({ attribution: 'Martin Luther King, Jr. and Clarence Jones, Draft of Second Emancipation Proclamation' });
+        expect(buildQuoteCardText('Paul Robeson', 'Paul Robeson, Bonds of Brotherhood')).toEqual({ attribution: 'Paul Robeson, Bonds of Brotherhood' });
+    });
+    it('keeps the figure and the source apart when the source does not name them', () => {
+        expect(buildQuoteCardText('Josephine Baker', 'Address to the March on Washington'))
+            .toEqual({ attribution: 'Josephine Baker', source: 'Address to the March on Washington' });
+        expect(buildQuoteCardText('', 'Some Source')).toEqual({ attribution: 'Some Source' });
     });
 });

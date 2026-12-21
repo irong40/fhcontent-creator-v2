@@ -15,6 +15,7 @@ import { generatePhotoCascade } from '@/lib/photo-provider';
 import { buildArchivalQueries, findArchivalImages, ARCHIVAL_AUDIT_RULES } from '@/lib/archival';
 import { renderHuvaSlide } from '@/lib/huva-template';
 import { renderQuoteCard } from '@/lib/quote-template';
+import { buildQuoteCardText } from '@/lib/quote-credit';
 import { DVB_ATTRIBUTION } from '@/lib/sourced-quote';
 import type { ContentPiece, TopicWithBrand, PieceType, CarouselSlide } from '@/types/database';
 
@@ -160,14 +161,14 @@ export async function GET(request: Request) {
                             if (!q?.claim) throw new Error('topic has no quote in historical_points[0]');
 
                             // Topic titles are "{Figure Name}: {essence}" — the figure is the attribution.
-                            const attribution = topic.title.includes(':')
-                                ? topic.title.split(':')[0].trim()
-                                : q.source;
+                            const figure = topic.title.includes(':') ? topic.title.split(':')[0].trim() : '';
+                            // The source already names the author in some topics: print the name once (same rule as the script credit).
+                            const text = buildQuoteCardText(figure, q.source);
 
                             const png = await renderQuoteCard({
                                 quote: q.claim,
-                                attribution,
-                                source: q.source,
+                                attribution: text.attribution,
+                                source: text.source,
                                 year: q.year,
                                 brandMark: persona.brand,
                             });
