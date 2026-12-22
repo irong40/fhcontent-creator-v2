@@ -9,12 +9,12 @@ describe('buildQuoteCredit', () => {
             .not.toMatch(/Benjamin Van Clark.*Benjamin Van Clark/);
         // Opening name followed by a colon, not a comma (live, published 2026-06-28).
         expect(buildQuoteCredit('Angela Davis', 'Angela Davis: An Autobiography, 1974', '1974'))
-            .toBe('Angela Davis: An Autobiography, 1974, 1974');
+            .toBe('Angela Davis: An Autobiography, 1974');
     });
 
     it('names the author once when the title already says "by <author>"', () => {
         const out = buildQuoteCredit('Augusta Strong', "Negro Women in Freedom's Battles by Augusta Strong, Freedomways, Winter 1967", '1967');
-        expect(out).toBe("Negro Women in Freedom's Battles by Augusta Strong, Freedomways, Winter 1967, 1967");
+        expect(out).toBe("Negro Women in Freedom's Battles by Augusta Strong, Freedomways, Winter 1967");
         expect(out.match(/Augusta Strong/g)).toHaveLength(1);
     });
 
@@ -25,37 +25,37 @@ describe('buildQuoteCredit', () => {
         expect(chaney).toBe('An Address by Mrs. Fannie Lee Chaney of Meridian, Mississippi, Freedomways, 1965 (Civil Rights Movement Archive), 1965');
         expect(chaney.match(/Fannie Lee Chaney/g)).toHaveLength(1);
         const campbell = buildQuoteCredit('Will D. Campbell', 'The Display of a Feather by Rev. Will D. Campbell, New South, January 1962', '1962');
-        expect(campbell).toBe('The Display of a Feather by Rev. Will D. Campbell, New South, January 1962, 1962');
+        expect(campbell).toBe('The Display of a Feather by Rev. Will D. Campbell, New South, January 1962');
         expect(campbell.match(/Will D\. Campbell/g)).toHaveLength(1);
     });
 
     it('names the author once when the name is its own part after the title', () => {
         const baker = buildQuoteCredit('Ella Baker', 'Address to Hattiesburg Freedom Day Rally, Ella Baker, January 21, 1964', '1964');
-        expect(baker).toBe('Address to Hattiesburg Freedom Day Rally, Ella Baker, January 21, 1964, 1964');
+        expect(baker).toBe('Address to Hattiesburg Freedom Day Rally, Ella Baker, January 21, 1964');
         expect(baker.match(/Ella Baker/g)).toHaveLength(1);
         expect(buildQuoteCredit('Will D. Campbell', 'Essay, Rev. Will D. Campbell, 1962', '1962'))
-            .toBe('Essay, Rev. Will D. Campbell, 1962, 1962');
+            .toBe('Essay, Rev. Will D. Campbell, 1962');
         expect(buildQuoteCredit('Will D. Campbell', 'Rev. Will D. Campbell, The Display of a Feather, 1962', '1962'))
-            .toBe('Rev. Will D. Campbell, The Display of a Feather, 1962, 1962');
+            .toBe('Rev. Will D. Campbell, The Display of a Feather, 1962');
     });
 
     it('still adds the figure when the name is only inside a title or a longer part', () => {
         expect(buildQuoteCredit('Frederick Douglass', 'Narrative of the Life of Frederick Douglass, 1845', '1845'))
-            .toBe('Frederick Douglass, Narrative of the Life of Frederick Douglass, 1845, 1845');
+            .toBe('Frederick Douglass, Narrative of the Life of Frederick Douglass, 1845');
         expect(buildQuoteCredit('Ella Baker', 'Notes, Ella Baker papers, 1960', '1960'))
-            .toBe('Ella Baker, Notes, Ella Baker papers, 1960, 1960');
+            .toBe('Ella Baker, Notes, Ella Baker papers, 1960');
         expect(buildQuoteCredit('Fannie Lee Chaney', 'A speech near Mrs. Fannie Lee Chaney, 1965', '1965'))
-            .toBe('Fannie Lee Chaney, A speech near Mrs. Fannie Lee Chaney, 1965, 1965');
+            .toBe('Fannie Lee Chaney, A speech near Mrs. Fannie Lee Chaney, 1965');
     });
 
     it('adds the figure when the source does not name them', () => {
         expect(buildQuoteCredit('Josephine Baker', 'Address to the March on Washington, 1963', '1963'))
-            .toBe('Josephine Baker, Address to the March on Washington, 1963, 1963');
+            .toBe('Josephine Baker, Address to the March on Washington, 1963');
     });
 
     it('does not mistake a longer word for the figure', () => {
         expect(buildQuoteCredit('Ella Baker', 'Ella Bakeress Notes, 1960', '1960'))
-            .toBe('Ella Baker, Ella Bakeress Notes, 1960, 1960');
+            .toBe('Ella Baker, Ella Bakeress Notes, 1960');
     });
 
     // Live two-author topics (fh-content, 2026-12-21): d64cc5e9, 63456868 (failed), ce19f050 (published).
@@ -73,7 +73,7 @@ describe('buildQuoteCredit', () => {
     // Codex r2 F1: a byline that names part of the group gets only the missing names, so no name prints twice.
     it('adds only the missing names when the source byline names part of a group', () => {
         const partial = buildQuoteCredit('Ella Baker, Marvel Cooke', 'Ella Baker, Notes, 1935', '1935');
-        expect(partial).toBe('Marvel Cooke, Ella Baker, Notes, 1935, 1935');
+        expect(partial).toBe('Marvel Cooke, Ella Baker, Notes, 1935');
         expect(partial.match(/Ella Baker/g)).toHaveLength(1);
         expect(buildQuoteCredit('A. One, B. Two & C. Three', 'A. One and C. Three, Letter', '1950'))
             .toBe('B. Two, A. One and C. Three, Letter, 1950');
@@ -81,7 +81,7 @@ describe('buildQuoteCredit', () => {
 
     it('adds a several-person figure when the source does not open with one of them', () => {
         expect(buildQuoteCredit('Ella Baker, Marvel Cooke', 'Notes on Marvel Cooke and Ella Baker, 1935', '1935'))
-            .toBe('Ella Baker, Marvel Cooke, Notes on Marvel Cooke and Ella Baker, 1935, 1935');
+            .toBe('Ella Baker, Marvel Cooke, Notes on Marvel Cooke and Ella Baker, 1935');
     });
 });
 
@@ -97,5 +97,36 @@ describe('buildQuoteCardText', () => {
         expect(buildQuoteCardText('', 'Some Source')).toEqual({ attribution: 'Some Source' });
         expect(buildQuoteCardText('Ella Baker, Marvel Cooke', 'Ella Baker, Notes'))
             .toEqual({ attribution: 'Marvel Cooke', source: 'Ella Baker, Notes' });
+    });
+});
+
+// 3ee85e12: the topic title's prefix is a movement, the source names the authors (gate rule 38a).
+describe('speaker comes from the author the source names', () => {
+    const MERIDIAN = 'Freedom is not Free: The Meridian Civil Rights Movement of the Mid-Sixties by George Smith, Jr. and Joe Morse (Civil Rights Movement Archive)';
+    it('puts the page authors in the speaker slot, not the title prefix', () => {
+        const out = buildQuoteCredit('Meridian Civil Rights Movement', MERIDIAN, '1964');
+        expect(out).toBe('George Smith, Jr. and Joe Morse, Freedom is not Free: The Meridian Civil Rights Movement of the Mid-Sixties (Civil Rights Movement Archive), 1964');
+        expect(out.startsWith('George Smith, Jr. and Joe Morse')).toBe(true);
+        expect(out.match(/Joe Morse/g)).toHaveLength(1);
+        expect(buildQuoteCardText('Meridian Civil Rights Movement', MERIDIAN)).toEqual({
+            attribution: 'George Smith, Jr. and Joe Morse',
+            source: 'Freedom is not Free: The Meridian Civil Rights Movement of the Mid-Sixties (Civil Rights Movement Archive)',
+        });
+    });
+    it('strips an honorific from the author and keeps a figure that is the author', () => {
+        expect(buildQuoteCredit('Selma Voters', 'The Display of a Feather by Rev. Will D. Campbell, New South, January 1962', '1962'))
+            .toBe('Will D. Campbell, The Display of a Feather, New South, January 1962');
+        expect(buildQuoteCredit('Augusta Strong', "Negro Women in Freedom's Battles by Augusta Strong, Freedomways, Winter 1967", '1967'))
+            .toBe("Negro Women in Freedom's Battles by Augusta Strong, Freedomways, Winter 1967");
+    });
+    it('does not print the year twice when the source ends with it', () => {
+        const out = buildQuoteCredit('Martin Luther King & Chief Albert John Luthuli', 'Martin Luther King and Chief Albert John Luthuli, An Appeal for Action Against Apartheid, July 1962', '1962');
+        expect(out.match(/1962/g)).toHaveLength(1);
+        expect(buildQuoteCredit('Josephine Baker', 'Address, 1963', '1963')).toBe('Josephine Baker, Address, 1963');
+        expect(buildQuoteCredit('Josephine Baker', 'Address, 19630', '1963')).toBe('Josephine Baker, Address, 19630, 1963');
+    });
+    it('keeps Jr. with the name before it', () => {
+        expect(buildQuoteCardText('Martin Luther King, Jr.', 'Martin Luther King, Address at the March, 1963'))
+            .toEqual({ attribution: 'Martin Luther King, Jr.', source: 'Martin Luther King, Address at the March, 1963' });
     });
 });

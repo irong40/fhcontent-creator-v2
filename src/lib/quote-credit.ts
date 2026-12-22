@@ -23,7 +23,30 @@ const SUFFIX = String.raw`(?:,?\s+(?:Jr|Sr)\.?)?`;
 
 /** A figure that lists several people: "A, B", "A & B", "A and B". */
 function splitNames(figure: string): string[] {
-    return figure.split(/\s*(?:,|&|\band\b)\s*/i).map((n) => n.trim()).filter(Boolean);
+    const out: string[] = [];
+    for (const part of figure.split(/\s*(?:,|&|\band\b)\s*/i).map((n) => n.trim()).filter(Boolean)) {
+        // "Jr." / "Sr." belongs to the name before it, not a person of its own.
+        if (/^(?:jr|sr)\.?$/i.test(part) && out.length) out[out.length - 1] += `, ${part}`;
+        else out.push(part);
+    }
+    return out;
+}
+
+const NAME = String.raw`[A-Z][\w.'\u2019-]*(?:\s+[A-Z][\w.'\u2019-]*)*`;
+const PERSON = String.raw`${HONORIFICS}${NAME}(?:,\s*(?:Jr|Sr)\.?)?`;
+const BYLINE = new RegExp(String.raw`\s+by\s+(${PERSON}(?:(?:,\s*${PERSON})*,?\s*(?:&|\band\b)\s*${PERSON})?)(?=\s*(?:[,(;:]|$))`);
+
+/**
+ * The authors a source names after "by" ("... Mid-Sixties by George Smith, Jr. and
+ * Joe Morse (Civil Rights Movement Archive)"), and the source without that byline.
+ * null when the source has no such byline.
+ */
+function bylineAuthors(src: string): { names: string; rest: string } | null {
+    const m = BYLINE.exec(src);
+    if (!m) return null;
+    const names = m[1].trim().replace(new RegExp(`^${HONORIFICS}`), '');
+    const rest = (src.slice(0, m.index) + src.slice(m.index + m[0].length)).replace(/\s+/g, ' ').replace(/^[\s,]+/, '').trim();
+    return rest ? { names, rest } : null;
 }
 
 /** True when the source already names the figure, so the figure must not be added again. */
@@ -77,17 +100,36 @@ function creditNames(figure: string, source: string): string {
     return byline ? byline.missing.join(', ') : name;
 }
 
-export function buildQuoteCredit(figure: string, source: string, year: string): string {
+/**
+ * Speaker and source for the credit line. The speaker is the author the source names
+ * ("by <authors>"), not the topic title's prefix, which can be a place or a movement.
+ * When the figure is one of those authors the source already carries the credit.
+ */
+function resolveCredit(figure: string, source: string): { names: string; source: string } {
     const src = source.trim();
+    const by = bylineAuthors(src);
+    if (by && !sourceNamesAuthor(figure, src)) {
+        const authors = splitNames(by.names).map((n) => n.toLowerCase());
+        const figureNames = splitNames(figure.trim());
+        const figureIsAuthor = figureNames.length > 0 && figureNames.every((n) => authors.includes(n.toLowerCase()));
+        if (!figureIsAuthor) return { names: by.names, source: by.rest };
+    }
+    return { names: creditNames(figure, src), source: src };
+}
+
+/** A year the source already ends with is not printed a second time. */
+const endsWithYear = (src: string, year: string) =>
+    !!year && new RegExp(String.raw`(?:^|[\s,(])${escapeRe(year)}\)?$`).test(src);
+
+export function buildQuoteCredit(figure: string, source: string, year: string): string {
+    const { names, source: src } = resolveCredit(figure, source);
     const year_ = year.trim();
-    const names = creditNames(figure, src);
     const head = names ? `${names}, ${src}` : src;
-    return [head, year_].filter(Boolean).join(', ');
+    return [head, endsWithYear(head, year_) ? '' : year_].filter(Boolean).join(', ');
 }
 
 /** Quote-card text: the names the source lacks on the attribution line, else the source alone. */
 export function buildQuoteCardText(figure: string, source: string): { attribution: string; source?: string } {
-    const src = source.trim();
-    const names = creditNames(figure, src);
+    const { names, source: src } = resolveCredit(figure, source);
     return names ? { attribution: names, source: src } : { attribution: src };
 }
