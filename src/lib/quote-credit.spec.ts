@@ -130,3 +130,47 @@ describe('speaker comes from the author the source names', () => {
             .toEqual({ attribution: 'Martin Luther King, Jr.', source: 'Martin Luther King, Address at the March, 1963' });
     });
 });
+
+// qcheck r1 send-back: a byline names the speaker only when the figure is a group and the
+// source does not say it quotes, records or edits someone's words. Live rows 2026-12-22
+// (fh-content qjpujskwqaehxnqypxzu): the old credit is the right one.
+describe('a biographer, interviewer or editor is not the speaker', () => {
+    it('0ba3f5dd: keeps Medgar Evers, not the book author', () => {
+        const src = 'Interview quoted in Medgar Evers: Mississippi Martyr by Michael Vinson Williams';
+        expect(buildQuoteCredit('Medgar Evers', src, '1963')).toBe(`Medgar Evers, ${src}, 1963`);
+        expect(buildQuoteCardText('Medgar Evers', src)).toEqual({ attribution: 'Medgar Evers', source: src });
+    });
+    it('76533d12: keeps Harriet Tubman, not Sarah Bradford', () => {
+        const src = 'Scenes in the Life of Harriet Tubman by Sarah Bradford';
+        expect(buildQuoteCredit('Harriet Tubman', src, '1869')).toBe(`Harriet Tubman, ${src}, 1869`);
+        expect(buildQuoteCardText('Harriet Tubman', src)).toEqual({ attribution: 'Harriet Tubman', source: src });
+    });
+    it('5eec58a3: keeps Barbara Johns, not Richard Kluger', () => {
+        const src = 'Interview in Simple Justice by Richard Kluger';
+        expect(buildQuoteCredit('Barbara Johns', src, '1975')).toBe(`Barbara Johns, ${src}, 1975`);
+        expect(buildQuoteCardText('Barbara Johns', src)).toEqual({ attribution: 'Barbara Johns', source: src });
+    });
+    it('cddd7140: keeps Harriet Tubman, not Catherine Clinton', () => {
+        const src = 'Attributed to Tubman in oral tradition, documented in Harriet Tubman: The Road to Freedom by Catherine Clinton';
+        expect(buildQuoteCredit('Harriet Tubman', src, '1860s')).toBe(`Harriet Tubman, ${src}, 1860s`);
+        expect(buildQuoteCardText('Harriet Tubman', src)).toEqual({ attribution: 'Harriet Tubman', source: src });
+    });
+    it('"edited by" names an editor and leaves the source whole', () => {
+        expect(buildQuoteCredit('Ida B. Wells', 'Crusade for Justice, edited by Alfreda Duster, 1970', '1970'))
+            .toBe('Ida B. Wells, Crusade for Justice, edited by Alfreda Duster, 1970');
+        expect(buildQuoteCredit('Fannie Lou Hamer', 'Interview with Fannie Lou Hamer by Neil McMillen, 1972', '1972'))
+            .toBe('Fannie Lou Hamer, Interview with Fannie Lou Hamer by Neil McMillen, 1972');
+    });
+    it('a group figure keeps the speaker slot when the byline is an editor or organiser', () => {
+        expect(buildQuoteCredit('Freedom Riders', 'Freedom Rides organized by CORE, May 1961', '1961'))
+            .toBe('Freedom Riders, Freedom Rides organized by CORE, May 1961');
+        expect(buildQuoteCredit('Selma Voters', 'Voices of Selma, edited by Jane Doe, 1965', '1965'))
+            .toBe('Selma Voters, Voices of Selma, edited by Jane Doe, 1965');
+    });
+    it('an acronym figure is a group: the page author is the speaker', () => {
+        expect(buildQuoteCredit('SNCC', 'Statement by John Lewis, 1963', '1963')).toBe('John Lewis, Statement, 1963');
+        // A role word after the byline does not undo it: only the text before "by" is read.
+        expect(buildQuoteCredit('SNCC', 'Statement by John Lewis, recorded in Selma, 1965', '1965'))
+            .toBe('John Lewis, Statement, recorded in Selma, 1965');
+    });
+});

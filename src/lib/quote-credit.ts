@@ -38,16 +38,36 @@ const BYLINE = new RegExp(String.raw`\s+by\s+(${PERSON}(?:(?:,\s*${PERSON})*,?\s
 
 /**
  * The authors a source names after "by" ("... Mid-Sixties by George Smith, Jr. and
- * Joe Morse (Civil Rights Movement Archive)"), and the source without that byline.
- * null when the source has no such byline.
+ * Joe Morse (Civil Rights Movement Archive)"), the source text before that byline,
+ * and the source without it. null when the source has no such byline.
  */
-function bylineAuthors(src: string): { names: string; rest: string } | null {
+function bylineAuthors(src: string): { names: string; before: string; rest: string } | null {
     const m = BYLINE.exec(src);
     if (!m) return null;
     const names = m[1].trim().replace(new RegExp(`^${HONORIFICS}`), '');
-    const rest = (src.slice(0, m.index) + src.slice(m.index + m[0].length)).replace(/\s+/g, ' ').replace(/^[\s,]+/, '').trim();
-    return rest ? { names, rest } : null;
+    const before = src.slice(0, m.index);
+    const rest = (before + src.slice(m.index + m[0].length)).replace(/\s+/g, ' ').replace(/^[\s,]+/, '').trim();
+    return rest ? { names, before, rest } : null;
 }
+
+/**
+ * A figure that names a group or a movement, not one person ("Meridian Civil Rights
+ * Movement", "Selma Voters", "SNCC"). Only such a figure gives way to a byline. A figure
+ * this does not recognise (a bare place name) keeps the old credit, figure first:
+ * a person the topic is about stays the speaker even when someone else wrote the book
+ * ("Harriet Tubman" with "Scenes in the Life of Harriet Tubman by Sarah Bradford").
+ */
+const GROUP_WORD = /\b(?:movement|voters|riders|marchers|students|workers|committee|council|association|union|conference|congress|league|party|project|campaign|coalition|organi[sz]ation|society|people|citizens|community|activists|protesters|strikers|volunteers|delegates|ministers|clergy|alliance|federation|brotherhood)\b/i;
+const ACRONYMS = /^[A-Z]{2,}(?:\s*(?:,|&|\band\b)\s*[A-Z]{2,})*$/;
+const figureIsGroup = (figure: string) => GROUP_WORD.test(figure) || ACRONYMS.test(figure.trim());
+
+/**
+ * The source says the work quotes, records or edits someone else's words, so the person
+ * after "by" is an editor, interviewer, organiser or biographer, not the speaker
+ * ("Crusade for Justice, edited by Alfreda Duster", "Interview in Simple Justice by
+ * Richard Kluger", "Freedom Rides organized by CORE").
+ */
+const NOT_SPEAKER_BYLINE = /\b(?:edit(?:ed|or|ors)|compiled|organi[sz]ed|recorded|transcribed|translated|collected|introduc(?:ed|tion)|foreword|illustrated|photographed|narrated|interview(?:ed|s)?|quoted|cited|attributed|documented|reported|told|according)\b/i;
 
 /** True when the source already names the figure, so the figure must not be added again. */
 export function sourceNamesAuthor(figure: string, source: string): boolean {
@@ -101,14 +121,16 @@ function creditNames(figure: string, source: string): string {
 }
 
 /**
- * Speaker and source for the credit line. The speaker is the author the source names
- * ("by <authors>"), not the topic title's prefix, which can be a place or a movement.
+ * Speaker and source for the credit line. When the topic title's prefix is a group or a
+ * movement, the speaker is the author the source names ("by <authors>").
+ * A person figure stays the speaker, and so does any figure whose source says it quotes,
+ * records or edits the words: the byline then names a biographer or an editor.
  * When the figure is one of those authors the source already carries the credit.
  */
 function resolveCredit(figure: string, source: string): { names: string; source: string } {
     const src = source.trim();
     const by = bylineAuthors(src);
-    if (by && !sourceNamesAuthor(figure, src)) {
+    if (by && figureIsGroup(figure) && !NOT_SPEAKER_BYLINE.test(by.before) && !sourceNamesAuthor(figure, src)) {
         const authors = splitNames(by.names).map((n) => n.toLowerCase());
         const figureNames = splitNames(figure.trim());
         const figureIsAuthor = figureNames.length > 0 && figureNames.every((n) => authors.includes(n.toLowerCase()));
